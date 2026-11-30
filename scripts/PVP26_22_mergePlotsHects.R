@@ -1,7 +1,8 @@
-########
+### This script reads in the plot and hect master files (created by script 20 and 21) and merges them to check for data completeness. These data files are in 'wide' form (one row per stem, with many columns covering all years)
+
 rm(list=ls())
 
-# The following packages need to be installed for the following functions to work: "RCurl", "data.table","picante"
+# The following packages need to be inspted for the following functions to work: "RCurl", "data.table","picante"
 library("RCurl")
 library("data.table")
 library("picante")
@@ -21,28 +22,35 @@ source_https <- function(url, ...) {
 source_https('https://raw.githubusercontent.com/dackerly/PepperwoodVegPlots/master/Analyses/PW_functions_GitHub_2026update.R')
 ########
 
+# Note that merging requires identical variable names for any identical variables, and this much be ensured in scripts 20 and 21
+
 # read in plot data; file prepped by K26_10 and K26_20
-tAll <- read.csv('bigdata/tmp/tAllPlot.csv')
-dim(tAll)
-names(tAll)
+pt <- read.csv('bigdata/tmp/plotAll.csv')
+dim(pt)
+names(pt)
 
 # Read in Hectare data. This data file is cleaned and prepared in KR26_10.5.process.hectare.data.R
-htAll <- readRDS('bigdata/tmp/hectares.rds')
-names(htAll)
-dim(htAll)
+ht <- read.csv('bigdata/tmp/hectAll.csv')
+names(ht)
+dim(ht)
 
-allNames <- union(names(tAll),names(htAll))
-(sharedNames <- intersect(names(tAll),names(htAll)))
+allNames <- union(names(pt),names(ht))
+(sharedNames <- intersect(names(pt),names(ht)))
 
 length(allNames)
 length(sharedNames)
 sharedNames
 
-
 # check no overlap in numbers
-length(intersect(tAll$Num,htAll$Num))
+length(intersect(pt$Num,ht$Num))
 
-pw <- merge(tAll,htAll,by=intersect(names(htAll),names(tAll)),all=T)
+# >200 duplicates is because the hect file has the large trees from the plots. Remove and check again for dups
+ht <- ht[-which(ht$Survey=='Plot'),]
+length(intersect(pt$Num,ht$Num))
+
+# merge, using all sharedNames, keeping all variables
+pw <- merge(pt,ht,by=sharedNames,all=T)
+dim(pt);dim(ht)
 dim(pw)
 
 names(pw)
@@ -59,64 +67,38 @@ table(pw$Plot.Orig,pw$Survey)
 # checking that any plants not Alive in 2017 were in plots (these would be later additions). Hectares only surveyed in 2018 (and 2021 for 2152), so only stems Alive or assumed to be Alive in 2017 are included
 table(pw$Live.17,pw$Survey,useNA='always')
 table(pw$Dead.17,pw$Live.17,pw$Survey,useNA='always')
-pw$Dead.17 <- pw$Live.17-1 # fixed missing Dead value for hectare plants
 
-### Read in species codes - in this script, called 'Species'
-spAtt <- read.csv("https://raw.githubusercontent.com/dackerly/PepperwoodVegPlots/master/SpeciesData/all-spp-attributes.csv")
+# plot large trees
+LT <- which(pw$DBH_cm.17>=20)
+hp <- which(pw$hectPlot==1)
+rsel <- which(pw$DBH_cm.17>=20 & pw$hectPlot==1)
+plot(pw$Rel.UTM.E[rsel],pw$Rel.UTM.N[rsel],asp=1)
+rsel <- which(pw$DBH_cm.17>=20 & pw$hectPlot==1 & pw$coordOutlier==1)
+points(pw$Rel.UTM.E[rsel],pw$Rel.UTM.N[rsel],pch=19)
 
-dim(spAtt)
-head(spAtt)
-tail(spAtt)
-table(spAtt$FuncGroup)
 
-### convert Species# convert QUEBEGA to QUEBER, QUEDOGA to QUEDOU, QUEdec, QUEDEC to QUEDOU, and remove unknowns and BACPIL
-# # Baccharis was removed from analysis and dropped from ongoing surveys, due to rapid resprouting which made it difficult to evaluate fire impacts.
+# reorder
+names(pw)
+length(names(pw))
+y13 <- grep('.13',names(pw))
+y15 <- grep('.15',names(pw))
+y17 <- grep('.17',names(pw))
+y18 <- grep('.18',names(pw))
+y19 <- grep('.19',names(pw))
+y20 <- grep('.20',names(pw))
+allyears <- c(y13,y15,y17,y18,y19,y20)
+noy <- which(!c(1:length(names(pw))) %in% allyears)
+length(c(noy,allyears))
 
-table(pw$Species)
-pw$Species[which(pw$Species=='QUEBEGA')] <- 'QUEBER' # potential hybrids assigned to BER
-pw$Species[which(pw$Species=='QUEDOGA')] <- 'QUEDOU' # potential hybrids assigned to DOU
-pw$Species[which(pw$Species %in% c('QUEdec','QUEDEC'))] <- 'QUEDOU' # indet deciduous assigned to DOUG
-pw <- pw[-which(pw$Species %in% c('BACPIL')),]
-table(pw$Species)
-dim(pw)
+names(pw)
+pw <- pw[,c(noy,allyears)]
+names(pw)
 
-# update prows and hrows after removing rows
+## COUNT YES,NO data in each col
+names(pw)
+
 pRows <- which(pw$Survey=='Plot')
 hRows <- which(pw$Survey=='Hect')
-
-# a few errors in Types - fix these in csvs?
-table(pw$Type.13)
-table(pw$Type.17)
-
-### Add functional groups to tAll
-### Are all species in spAtt? YES
-(tAllspec <- sort(unique(pw$Species)))
-tAllspec[which(!tAllspec %in% spAtt$OrigSpecies)]
-
-pw$FuncGroup <- spAtt$FuncGroup[match(pw$Species,spAtt$OrigSpecies)]
-table(pw$FuncGroup)
-
-### TS are large trunks that have broken off and have a resprout. Removed for KR publication. Left here to ensure that all tagged plants are in database
-table(pw$Type.13,pw$Type.17,useNA='always')
-
-# Calculate prefire basal area at breast height (BABH) and at 10 cm stem height (BAd10.17)
-pw$BABH.17 <- pi*(pw$DBH_cm.17/2^2)
-pw$BAd10.17 <- pi*(pw$d10.17/2^2)
-
-# assign cumulative tag pulled variable - run again after fixing 2020 - Melina
-pw$Tag.Pulled.Cum <- 0
-pw$Tag.Pulled.Cum[which(pw$Tag.Pulled.18==1)] <- 1
-pw$Tag.Pulled.Cum[which(pw$Tag.Pulled.19==1)] <- 1
-pw$Tag.Pulled.Cum[which(pw$Tag.Pulled.20=="1")] <- 1
-pw$Tag.Pulled.Cum[which(pw$Num>=99000)] <- 1
-table(pw$Tag.Pulled.Cum)
-
-## EDIT AFTER MELINA FIX
-tp20comments <- which(pw$Tag.Pulled.20 %in% c('LOST','NEW SA','NOT FOUND','NOT FOUND IN 19 OR 20','NOT FOUND, DOSER KILL','TAG MOVED TO RSPRT','TYPE IN 19, NOT TR'))
-write.csv(pw[tp20comments,c('Plot','Num','Tag.Pulled.20')],'tmp/tp20problems.csv')
-
-## REMOVE UNNEEDED COLUMNS
-names(pw)
 
 countData <- function(i)
 {
@@ -134,15 +116,71 @@ head(dTab)
 tail(dTab)
 write.csv(dTab,'tmp/pwAllColNames.csv')
 
-# plot large trees
-LT <- which(pw$DBH_cm.17>=20)
-hp <- which(pw$hectPlot==1)
-rsel <- which(pw$DBH_cm.17>=20 & pw$hectPlot==1 & pw$coordOutlier==0)
-length(LT)
-plot(pw$Rel.UTM.E[rsel],pw$Rel.UTM.N[rsel],asp=1)
-
-#colOrder <- c('Plot','Num','')
-
 ## Write final data set
 dim(pw)
-write.csv(pw,'bigdata/masterdata/pvp26.csv')
+write.csv(pw,'bigdata/masterdata/pvp26All.csv')
+
+# create master wide file
+wd <- read.csv('tmp/wideOrder.csv')
+head(wd)
+nCol <- length(which(!is.na(wd$WideOrder)))
+colNames <- wd$colN[which(!is.na(wd$WideOrder))]
+pww <- pw[,colNames]
+head(pww)
+dim(pww)
+write.csv(pww,'bigdata/masterdata/pvp26Wide.csv')
+
+# convert to tall data set
+c13 <- grep('13',colNames)
+c15 <- grep('15',colNames)
+c17 <- grep('17',colNames)
+c18 <- grep('18',colNames)
+c19 <- grep('19',colNames)
+c20 <- grep('20',colNames)
+yrNames <- c(c13,c15,c17,c18,c19,c20)
+(comNames <- which(!1:length(colNames) %in% yrNames))
+pww$NAcol <- NA
+
+nch <- nchar(colNames[yrNames])
+colNameShort <- substr(colNames[yrNames],1,nch-3)
+cbind(colNames[c13],colNameShort[c13])
+
+yrNfl <- floor(wd$WideOrder[yrNames])
+fstyrnm <- match(unique(yrNfl),yrNfl)
+yrColShortNames <- substr(colNames[yrNames[fstyrnm]],1,nch[fstyrnm]-3)
+
+year=2015
+for (year in c(2013,2015,2017,2018,2019,2020))
+{
+  print(year)
+  pww$Year <- year
+  yr=paste('.',substr(year,3,4),sep='')
+  i=18
+  vecloc <- c()
+  i=3
+  for (i in 1:length(yrColShortNames))
+  {
+    vname <- paste(yrColShortNames[i],yr,sep='')
+    vloc <- match(vname,names(pww))
+    if (is.na(vloc)) vloc <- match('NAcol',names(pww))
+    vecloc <- c(vecloc,vloc)
+  }
+  vecloc
+  tmp <- pww[which(!is.na(pww[paste('sYear',yr,sep='')])),c('Year',names(pww)[c(comNames,vecloc)])]
+  names(tmp)
+  names(tmp) <- c('Year',names(pww)[comNames],yrColShortNames)
+  head(tmp)
+  if (year==2013) pwt <- tmp else pwt <- rbind(pwt,tmp)
+}
+pwt$OrigOrder <- 1:nrow(pwt)
+pwt$BABH <- pi*((pwt$DBH_cm/2)^2)
+pwt <- pwt[order(pwt$Num,pwt$Year),]
+dim(pwt)
+
+# check some individuals
+head(pwt[which(pwt$Survey=='Hect' & pwt$Dead==1),])
+head(pwt[which(pwt$Num==7004),])
+
+write.csv(pwt,'bigdata/masterdata/pw26Tall.csv')
+
+
