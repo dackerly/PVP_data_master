@@ -49,86 +49,92 @@ ht <- ht[-which(ht$Survey=='Plot'),]
 length(intersect(pt$Num,ht$Num))
 
 # merge, using all sharedNames, keeping all variables
-pw <- merge(pt,ht,by=sharedNames,all=T)
+pvp <- merge(pt,ht,by=sharedNames,all=T)
 dim(pt);dim(ht)
-dim(pw)
+dim(pvp)
 
-names(pw)
-table(pw$Survey)
-table(pw$Survey,pw$ExcStem,useNA='a')
-table(pw$coordOutlier,pw$ExcStem,pw$Survey)
+names(pvp)
+table(pvp$Survey)
+table(pvp$Survey,pvp$ExcStem,useNA='a')
+table(pvp$coordOutlier,pvp$ExcStem,pvp$Survey)
 
 # A fairly large number of hectare plants are tagged for exclusion, including main stem trees in Hect that were < 20 cm at first survey. But they are not being excluded. One reason is that we want the final data set to include all tags that people might encounter in the field.
 
 # larger stem numbers evident for superplots which include hectare samples (e.g. 1301, 1352)
-table(pw$Plot,useNA='always') 
-table(pw$Plot.Orig,pw$Survey)
+table(pvp$Plot,useNA='always') 
+table(pvp$Plot.Orig,pvp$Survey)
 
 # checking that any plants not Alive in 2017 were in plots (these would be later additions). Hectares only surveyed in 2018 (and 2021 for 2152), so only stems Alive or assumed to be Alive in 2017 are included
-table(pw$Live.17,pw$Survey,useNA='always')
-table(pw$Dead.17,pw$Live.17,pw$Survey,useNA='always')
+table(pvp$Live.17,pvp$Survey,useNA='always')
+table(pvp$Dead.17,pvp$Live.17,pvp$Survey,useNA='always')
 
 # plot large trees
-LT <- which(pw$DBH_cm.17>=20)
-hp <- which(pw$hectPlot==1)
-rsel <- which(pw$DBH_cm.17>=20 & pw$hectPlot==1)
-plot(pw$Rel.UTM.E[rsel],pw$Rel.UTM.N[rsel],asp=1)
-rsel <- which(pw$DBH_cm.17>=20 & pw$hectPlot==1 & pw$coordOutlier==1)
-points(pw$Rel.UTM.E[rsel],pw$Rel.UTM.N[rsel],pch=19)
+LT <- which(pvp$DBH_cm.17>=20)
+hp <- which(pvp$hectPlot==1)
+rsel <- which(pvp$DBH_cm.17>=20 & pvp$hectPlot==1)
+hsel <- which(pvp$DBH_cm.17>=20 & pvp$hectPlot==1 & pvp$Survey=='Plot')
+table(pvp$Plot[rsel],useNA='a')
+table(pvp$Plot[hsel])
+length(hsel)
+length(rsel)/length(hsel) # this should be 25, if densities are random. It's lower than that, suggesting slightly higher density in original Plots. Thisis reflected in visually denser stems. Not clear why this is the case
+
+plot(pvp$Rel.UTM.E[rsel],pvp$Rel.UTM.N[rsel],asp=1)
+rsel <- which(pvp$DBH_cm.17>=20 & pvp$hectPlot==1 & pvp$coordOutlier==1)
+points(pvp$Rel.UTM.E[rsel],pvp$Rel.UTM.N[rsel],pch=19)
 
 
 # reorder
-names(pw)
-length(names(pw))
-y13 <- grep('.13',names(pw))
-y15 <- grep('.15',names(pw))
-y17 <- grep('.17',names(pw))
-y18 <- grep('.18',names(pw))
-y19 <- grep('.19',names(pw))
-y20 <- grep('.20',names(pw))
+names(pvp)
+length(names(pvp))
+y13 <- grep('.13',names(pvp))
+y15 <- grep('.15',names(pvp))
+y17 <- grep('.17',names(pvp))
+y18 <- grep('.18',names(pvp))
+y19 <- grep('.19',names(pvp))
+y20 <- grep('.20',names(pvp))
 allyears <- c(y13,y15,y17,y18,y19,y20)
-noy <- which(!c(1:length(names(pw))) %in% allyears)
+noy <- which(!c(1:length(names(pvp))) %in% allyears)
 length(c(noy,allyears))
 
-names(pw)
-pw <- pw[,c(noy,allyears)]
-names(pw)
+names(pvp)
+pvp <- pvp[,c(noy,allyears)]
+names(pvp)
 
 ## COUNT YES,NO data in each col
-names(pw)
+names(pvp)
 
-pRows <- which(pw$Survey=='Plot')
-hRows <- which(pw$Survey=='Hect')
+pRows <- which(pvp$Survey=='Plot')
+hRows <- which(pvp$Survey=='Hect')
 
 countData <- function(i)
 {
-  pd <- length(which(!is.na(pw[pRows,i])))
-  pn <- length(which(is.na(pw[pRows,i])))
-  hd <- length(which(!is.na(pw[hRows,i])))
-  hn <- length(which(is.na(pw[hRows,i])))
+  pd <- length(which(!is.na(pvp[pRows,i])))
+  pn <- length(which(is.na(pvp[pRows,i])))
+  hd <- length(which(!is.na(pvp[hRows,i])))
+  hn <- length(which(is.na(pvp[hRows,i])))
   return(c(pd,pn,hd,hn))
 }
 
-dTab <- data.frame(colN=names(pw),pd=NA,pn=NA,hd=NA,hn=NA)
+dTab <- data.frame(colN=names(pvp),pd=NA,pn=NA,hd=NA,hn=NA)
 dim(dTab)
-for (i in 1:length(names(pw))) dTab[i,2:5] <- countData(i)
+for (i in 1:length(names(pvp))) dTab[i,2:5] <- countData(i)
 head(dTab)
 tail(dTab)
-write.csv(dTab,'tmp/pwAllColNames.csv')
+write.csv(dTab,'tmp/pvpAllColNames.csv')
 
 ## Write final data set
-dim(pw)
-write.csv(pw,'bigdata/masterdata/pvp26All.csv')
+dim(pvp)
+write.csv(pvp,'bigdata/masterdata/pvp26All.csv')
 
 # create master wide file
 wd <- read.csv('tmp/wideOrder.csv')
 head(wd)
 nCol <- length(which(!is.na(wd$WideOrder)))
 colNames <- wd$colN[which(!is.na(wd$WideOrder))]
-pww <- pw[,colNames]
-head(pww)
-dim(pww)
-write.csv(pww,'bigdata/masterdata/pvp26Wide.csv')
+pvw <- pvp[,colNames]
+head(pvw)
+dim(pvw)
+write.csv(pvw,'bigdata/masterdata/pvp26Wide.csv')
 
 # convert to tall data set
 c13 <- grep('13',colNames)
@@ -139,11 +145,10 @@ c19 <- grep('19',colNames)
 c20 <- grep('20',colNames)
 yrNames <- c(c13,c15,c17,c18,c19,c20)
 (comNames <- which(!1:length(colNames) %in% yrNames))
-pww$NAcol <- NA
+pvw$NAcol <- NA
 
 nch <- nchar(colNames[yrNames])
-colNameShort <- substr(colNames[yrNames],1,nch-3)
-cbind(colNames[c13],colNameShort[c13])
+yrColNameShort <- substr(colNames[yrNames],1,nch-3)
 
 yrNfl <- floor(wd$WideOrder[yrNames])
 fstyrnm <- match(unique(yrNfl),yrNfl)
@@ -153,7 +158,7 @@ year=2015
 for (year in c(2013,2015,2017,2018,2019,2020))
 {
   print(year)
-  pww$Year <- year
+  pvw$Year <- year
   yr=paste('.',substr(year,3,4),sep='')
   i=18
   vecloc <- c()
@@ -161,14 +166,14 @@ for (year in c(2013,2015,2017,2018,2019,2020))
   for (i in 1:length(yrColShortNames))
   {
     vname <- paste(yrColShortNames[i],yr,sep='')
-    vloc <- match(vname,names(pww))
-    if (is.na(vloc)) vloc <- match('NAcol',names(pww))
+    vloc <- match(vname,names(pvw))
+    if (is.na(vloc)) vloc <- match('NAcol',names(pvw))
     vecloc <- c(vecloc,vloc)
   }
   vecloc
-  tmp <- pww[which(!is.na(pww[paste('sYear',yr,sep='')])),c('Year',names(pww)[c(comNames,vecloc)])]
+  tmp <- pvw[which(!is.na(pvw[paste('sYear',yr,sep='')])),c('Year',names(pvw)[c(comNames,vecloc)])]
   names(tmp)
-  names(tmp) <- c('Year',names(pww)[comNames],yrColShortNames)
+  names(tmp) <- c('Year',names(pvw)[comNames],yrColShortNames)
   head(tmp)
   if (year==2013) pwt <- tmp else pwt <- rbind(pwt,tmp)
 }
@@ -181,6 +186,6 @@ dim(pwt)
 head(pwt[which(pwt$Survey=='Hect' & pwt$Dead==1),])
 head(pwt[which(pwt$Num==7004),])
 
-write.csv(pwt,'bigdata/masterdata/pw26Tall.csv')
+write.csv(pwt,'bigdata/masterdata/pvp26Tall.csv')
 
 

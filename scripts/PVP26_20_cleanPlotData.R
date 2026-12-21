@@ -98,7 +98,6 @@ table(all.id[[2]]$gCrown,all.id[[2]]$Dead,useNA='always') # No NAs, and No gCrow
 table(all.id[[3]]$gCrown,all.id[[3]]$Dead,useNA='always') # Ditto
 table(all.id[[4]]$gCrown,all.id[[4]]$Dead,useNA='always') # Ditto
 
-
 ## CREATE FOUR FATES
 # each fate has a 0/1 variable
 # DN = topkill with no resprouts = DEAD
@@ -148,6 +147,7 @@ tail(allNums)
 
 # Make a dataframe with all individuals across all years, which we can use to start checking problems
 allIndv <- data.frame(Num=allNums,P13=NA,P18=NA,P19=NA,P20=NA,S13=NA,S18=NA,S19=NA,S20=NA)
+tail(allIndv)
 
 # now use the match command to match up the plot for each number in each year, and assign it to the right row
 Pn <- c('P13','P18','P19','P20')
@@ -187,17 +187,14 @@ table(allIndv$nP) # NO PROBLEMS!
 # and which ones change species
 allIndv$nSp <- apply(allIndv[,Sn],1,lunique)
 head(allIndv$nSp)
-(multSp <- which(allIndv$nSp>1))
-
-# Just one problem left. #4072 assigned to Q. agrifolia in 2013 survey and Q. garryana in 2018. Then it died in the fire so it is not surveyed after that
-allIndv[which(allIndv$nSp>1),]
+table(allIndv$nSp)
 
 # write entire indvData for use in next steps
-#head(allIndv)
-#write.csv(allIndv,'bigdata/allIndv.csv')
+head(allIndv)
+write.csv(allIndv,'bigdata/tmp/allIndv.csv')
 
 # save copy of all.id object, with changes made to this point
-#saveRDS(all.id,'bigdata/allid-nodups.rds')
+saveRDS(all.id,'bigdata/tmp/allid-nodups.rds')
 
 # how many trees have BD but not DBH
 nodbh <- which(!is.na(all.id[[1]]$SA.BD_cm) & is.na(all.id[[1]]$DBH_cm))
@@ -248,7 +245,6 @@ names(t3)[-c(4)] <- paste(names(t3)[-c(4)],'.19',sep='')
 names(t4)
 names(t4)[-c(4)] <- paste(names(t4)[-c(4)],'.20',sep='')
 
-
 # And merge!
 t01 <- merge(t0,t1,by = c('Num'),all = T)
 names(t01)
@@ -273,7 +269,6 @@ rm('t01')
 rm('t12')
 rm('t123')
 
-
 # create master Species and Plot variables, based on first appearance across four years
 tAll$Species <- tAll$Species.13
 tAll$Species[which(is.na(tAll$Species))] <- tAll$Species.18[which(is.na(tAll$Species))]
@@ -297,13 +292,14 @@ table(spAtt$FuncGroup)
 
 ### convert Species# convert QUEBEGA to QUEBER, QUEDOGA to QUEDOU, QUEdec, QUEDEC to QUEDOU, and remove unknowns and BACPIL
 # # Baccharis was removed from analysis and dropped from ongoing surveys, due to rapid resprouting which made it difficult to evaluate fire impacts.
-table(tAll$Species)
+table(tAll$Species,useNA='a')
 tAll$Species[which(tAll$Species=='QUEBEGA')] <- 'QUEBER' # potential hybrids assigned to BER
 tAll$Species[which(tAll$Species=='QUEDOGA')] <- 'QUEDOU' # potential hybrids assigned to DOU
 tAll$Species[which(tAll$Species %in% c('QUEdec','QUEDEC'))] <- 'QUEDEC' # indet deciduous assigned to DOUG
 tAll <- tAll[-which(tAll$Species %in% c('BACPIL')),]
-table(tAll$Species)
+table(tAll$Species,useNA='a')
 dim(tAll)
+max(tAll$Num)
 
 ### Add functional groups to tAll
 ### Are all species in spAtt? YES
@@ -343,8 +339,9 @@ table(tAll$PointNum)
 
 names(tAll)
 
-firstcols <- c('Plot','Num','Species','TreeNum','PointNum','Plot.13','Plot.17','Plot.18','Plot.19','Plot.20')
+firstcols <- c('Plot','Num','Species','TreeNum','PointNum','Plot.13','Plot.17','Plot.18','Plot.19','Plot.20','FuncGroup','Plot.Orig')
 tAll <- tAll[,c(firstcols,names(tAll)[which(!names(tAll)%in%firstcols)])]
+names(tAll)
 head(tAll)
 
 # identify several subsets of individuals
@@ -530,6 +527,7 @@ table(tAll$Plot.17)
 tAll$Plot.17[newIndvs] <- tAll$Plot.18[newIndvs]
 tAll$Quad.17[newIndvs] <- tAll$Quad.18[newIndvs]
 tAll$Type.17[newIndvs] <- tAll$Type.18[newIndvs]
+table(tAll$Quad.17,useNA='a')
 
 # changing type to TR if the new size shows it recruited up
 tc <- which(tAll$Type.18=='TR' & tAll$Type.17=='SA')
@@ -548,7 +546,6 @@ length(which(!is.na(tAll$Plot.13)))
 tAll$d10.17 <- tAll$d10.18
 tAll$DBH_cm.17 <- tAll$DBH_cm.18
 tAll$SA.BD_cm.17 <- tAll$SA.BD_cm.18
-
 
 # then use 2013 if 2018 was missing, or if diameter shrunk - 995 trees
 rsel <- which(is.na(tAll$d10.17) & !is.na(tAll$d10.13))
@@ -638,7 +635,7 @@ table(tAll[nox,'PointNum'])
 table(tAll$Plot[nox],tAll$PointNum[nox])
 head(tAll[nox,c('Plot','Num','PointNum','X_cm','Y_cm','X_cm.13','X_cm.18','X_cm.19','X_cm.20','Y_cm.13','Y_cm.18','Y_cm.19','Y_cm.20','Quad.13','Quad.19')])
 
-## MELINA - check coordinate
+## All X and Y within bounds!
 plot(tAll$X_cm,tAll$Y_cm,asp=1)
 badX <- which(tAll$X_cm < 0 | tAll$X_cm > 500)
 length(badX)
@@ -647,7 +644,7 @@ tAll[badX,c('Plot','Num','X_cm','X_cm.13','X_cm.18','X_cm.19','X_cm.20')]
 badY <- which(tAll$Y_cm < 0 | tAll$Y_cm>500)
 length(badY)
 tAll[badY,c('Plot','Num','Y_cm','Y_cm.13','Y_cm.18','Y_cm.19','Y_cm.20')]
-write.csv(tAll[c(badX,badY),c('Plot','Num','Quad','X_cm','Y_cm','X_cm.13','X_cm.18','X_cm.19','X_cm.20','Y_cm.13','Y_cm.18','Y_cm.19','Y_cm.20')],'tmp/badXY.csv')
+#write.csv(tAll[c(badX,badY),c('Plot','Num','Quad','X_cm','Y_cm','X_cm.13','X_cm.18','X_cm.19','X_cm.20','Y_cm.13','Y_cm.18','Y_cm.19','Y_cm.20')],'tmp/badXY.csv')
 
 mXorY <- which(is.na(tAll$X_cm) | is.na(tAll$Y_cm))
 
@@ -667,7 +664,6 @@ tAll$PY_m <- by + tAll$Y_cm / 100
 tAll[1:10,c('Quad','X_cm','Y_cm','PX_m','PY_m')]
 
 plot(tAll$PX_m,tAll$PY_m,asp=1)
-tAll[c(badX,badY),c('Quad','X_cm','PX_m','PY_m')]
 
 ## rotate to true north
 dec <- 13*pi/180
@@ -696,7 +692,6 @@ plot(tAll$UTM.E,tAll$UTM.N)
 # now add 40,40 to Rel.UTM so they plot correctly with hectare data
 tAll$Rel.UTM.E <- tAll$Rel.UTM.E + 40
 tAll$Rel.UTM.N <- tAll$Rel.UTM.N + 40
-
 
 ##### Location variables
 # Calculate or change variable name to Rel.UTM.E (maybe with .17), in units starting near 40. There should be four coordinate variables when all is done:
@@ -767,10 +762,6 @@ tAll$Tag.Pulled.Cum[which(tAll$Tag.Pulled.20=="1")] <- 1
 tAll$Tag.Pulled.Cum[which(tAll$Num>=99000)] <- 1
 table(tAll$Tag.Pulled.Cum)
 
-## EDIT AFTER MELINA FIX
-tp20comments <- which(tAll$Tag.Pulled.20 %in% c('LOST','NEW SA','NOT FOUND','NOT FOUND IN 19 OR 20','NOT FOUND, DOSER KILL','TAG MOVED TO RSPRT','TYPE IN 19, NOT TR'))
-write.csv(tAll[tp20comments,c('Plot','Num','Tag.Pulled.20')],'tmp/tp20problems.csv')
-
 # reorder
 names(tAll)
 length(names(tAll))
@@ -787,8 +778,8 @@ tAll <- tAll[,c(noy,y13,y17,y18,y19,y20)]
 names(tAll)
 
 # check some NAs
-tAll[which(is.na(tAll$X_cm) & !is.na(tAll$Y_cm)),c('Plot','Num','Quad','X_cm.13','Y_cm.13')]
-tAll[which(!is.na(tAll$X_cm) & is.na(tAll$Y_cm)),c('Plot','Num','Quad','X_cm.19','Y_cm.19')]
+tAll[which(is.na(tAll$X_cm) & !is.na(tAll$Y_cm)),c('Plot','Num','Quad','X_cm','Y_cm')]
+tAll[which(!is.na(tAll$X_cm) & is.na(tAll$Y_cm)),c('Plot','Num','Quad','X_cm','Y_cm')]
 
 rsel <- (which(is.na(tAll$X_cm) & tAll$Num<99000))
 tAll[rsel,c('Plot','Num','X_cm.13','Y_cm.13')]

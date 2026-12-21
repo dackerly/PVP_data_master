@@ -3,6 +3,7 @@
 
 rm(list=ls())
 library("RCurl")
+
 ## LOAD PPW FUNCTIONS
 # this code is from some delightful human on the internet who figured out how to source from GitHub; run this function in order to source in the script with all the Pepperwood Functions
 source_https <- function(url, ...) { 
@@ -458,7 +459,7 @@ plot(htAll$UTM.E.17,htAll$UTM.N.17,asp=1)
 points(htAll[which(htAll$coordOutlier==1),c('UTM.E.17','UTM.N.17')],col='red')
 
 plot(htAll$Rel.UTM.E.17,htAll$Rel.UTM.N.17,asp=1)
-points(htAll[which(htAll$coordOutlier==1),c('Rel.UTM.E.17','Rel.UTM.N.17')],col='red')
+points(htAll[which(htAll$coordOutlier==1),c('Rel.UTM.E.17','Rel.UTM.N.17')],col='red',pch=19)
 
 # identify this data set as hectares
 htAll$Survey <- 'Hect'
