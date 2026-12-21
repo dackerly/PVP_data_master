@@ -319,15 +319,10 @@ table(tAll$Plot,useNA='a')
 tAll$Plot.Orig <- tAll$Plot
 substr(tAll$Plot,4,5) <- '13'
 
-# DO NOT REMOVE THE YEAR BY YEAR PLOT COLUMNS AS THOSE ARE USED TO DETERMINE IF A PLANT WAS SAMPLED IN A GIVEN YEAR
-
 # sort merge by Plot and Num
 tAll <- tAll[order(tAll$Plot,tAll$Num),]
 head(tAll)
 tail(tAll)
-
-# Calculate Basal Areas
-names(tAll)[grep('Basal',names(tAll))]
 
 # Create TreeNum variable to identify individual trees, removing point numbers
 nrow(tAll) # number of stems in data set
@@ -523,10 +518,11 @@ if (FALSE) {
 
 # Now start filling in pre-fire data from 2018 data, to complete 2017 proxy data, for all new individuals
 #create13Data <- c(newPlot,newTrees[1:12])
-table(tAll$Plot.17)
+table(tAll$Plot.17,useNA='a')
 tAll$Plot.17[newIndvs] <- tAll$Plot.18[newIndvs]
 tAll$Quad.17[newIndvs] <- tAll$Quad.18[newIndvs]
 tAll$Type.17[newIndvs] <- tAll$Type.18[newIndvs]
+table(tAll$Plot.17,useNA='a')
 table(tAll$Quad.17,useNA='a')
 
 # changing type to TR if the new size shows it recruited up
@@ -534,9 +530,11 @@ tc <- which(tAll$Type.18=='TR' & tAll$Type.17=='SA')
 tAll$Type.17[tc] <- tAll$Type.18[tc]
 
 # all assumed to be alive right before fire. Introduces small error due to mortality between 2013 and 2017
+table(tAll$Dead.17,tAll$Live.17,useNA='a')
 tAll$Dead.17[newIndvs] <- 0
 tAll$Live.17[newIndvs] <- 1
 tAll$gCrown.17[newIndvs] <- 1
+table(tAll$Dead.17,tAll$Live.17,useNA='a')
 
 # Now, what to do about size! Create unified d10 variable in 2017 for models. And transfer SA and tree DBH as well
 length(which(!is.na(tAll$d10.13)))
@@ -751,8 +749,8 @@ boxplot(Kincade.MTBS.RDNBR~Kincade.MTBS.RDNBR.Cat,data=tAll)
 table(tAll$Tubbs.MTBS.RDNBR.Cat,tAll$Kincade.MTBS.RDNBR.Cat)
 
 # Calculate prefire basal area at breast height (BABH) and at 10 cm stem height (BAd10.17)
-tAll$BABH.17 <- pi*(tAll$DBH_cm.17/2^2)
-tAll$BAd10.17 <- pi*(tAll$d10.17/2^2)
+tAll$BABH.17 <- pi*((tAll$DBH_cm.17/2)^2)
+tAll$BAd10.17 <- pi*((tAll$d10.17/2)^2)
 
 # assign cumulative tag pulled variable - run again after fixing 2020 - Melina
 tAll$Tag.Pulled.Cum <- 0
@@ -760,7 +758,8 @@ tAll$Tag.Pulled.Cum[which(tAll$Tag.Pulled.18==1)] <- 1
 tAll$Tag.Pulled.Cum[which(tAll$Tag.Pulled.19==1)] <- 1
 tAll$Tag.Pulled.Cum[which(tAll$Tag.Pulled.20=="1")] <- 1
 tAll$Tag.Pulled.Cum[which(tAll$Num>=99000)] <- 1
-table(tAll$Tag.Pulled.Cum)
+tAll$Tag.Pulled.Cum[which(tAll$PointNum!=0)] <- NA
+table(tAll$Tag.Pulled.Cum,useNA='a')
 
 # reorder
 names(tAll)

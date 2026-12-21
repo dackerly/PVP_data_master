@@ -25,12 +25,12 @@ source_https('https://raw.githubusercontent.com/dackerly/PepperwoodVegPlots/mast
 # Note that merging requires identical variable names for any identical variables, and this much be ensured in scripts 20 and 21
 
 # read in plot data; file prepped by K26_10 and K26_20
-pt <- read.csv('bigdata/tmp/plotAll.csv')
+pt <- read.csv('bigdata/tmp/plotAll.csv',row.names=1)
 dim(pt)
 names(pt)
 
 # Read in Hectare data. This data file is cleaned and prepared in KR26_10.5.process.hectare.data.R
-ht <- read.csv('bigdata/tmp/hectAll.csv')
+ht <- read.csv('bigdata/tmp/hectAll.csv',row.names=1)
 names(ht)
 dim(ht)
 
@@ -39,7 +39,7 @@ allNames <- union(names(pt),names(ht))
 
 length(allNames)
 length(sharedNames)
-sharedNames
+
 
 # check no overlap in numbers
 length(intersect(pt$Num,ht$Num))
@@ -52,8 +52,9 @@ length(intersect(pt$Num,ht$Num))
 pvp <- merge(pt,ht,by=sharedNames,all=T)
 dim(pt);dim(ht)
 dim(pvp)
-
 names(pvp)
+head(pvp)
+
 table(pvp$Survey)
 table(pvp$Survey,pvp$ExcStem,useNA='a')
 table(pvp$coordOutlier,pvp$ExcStem,pvp$Survey)
@@ -62,9 +63,9 @@ table(pvp$coordOutlier,pvp$ExcStem,pvp$Survey)
 
 # larger stem numbers evident for superplots which include hectare samples (e.g. 1301, 1352)
 table(pvp$Plot,useNA='always') 
-table(pvp$Plot.Orig,pvp$Survey)
+table(pvp$Plot.Orig,pvp$Survey,useNA='a')
 
-# checking that any plants not Alive in 2017 were in plots (these would be later additions). Hectares only surveyed in 2018 (and 2021 for 2152), so only stems Alive or assumed to be Alive in 2017 are included
+# checking that anyPlot.Orig# checking that any plants not Alive in 2017 were in plots (these would be later additions). Hectares only surveyed in 2018 (and 2021 for 2152), so only stems Alive or assumed to be Alive in 2017 are included
 table(pvp$Live.17,pvp$Survey,useNA='always')
 table(pvp$Dead.17,pvp$Live.17,pvp$Survey,useNA='always')
 
@@ -81,7 +82,6 @@ length(rsel)/length(hsel) # this should be 25, if densities are random. It's low
 plot(pvp$Rel.UTM.E[rsel],pvp$Rel.UTM.N[rsel],asp=1)
 rsel <- which(pvp$DBH_cm.17>=20 & pvp$hectPlot==1 & pvp$coordOutlier==1)
 points(pvp$Rel.UTM.E[rsel],pvp$Rel.UTM.N[rsel],pch=19)
-
 
 # reorder
 names(pvp)
@@ -126,14 +126,31 @@ write.csv(dTab,'tmp/pvpAllColNames.csv')
 dim(pvp)
 write.csv(pvp,'bigdata/masterdata/pvp26All.csv')
 
+table(pvp$Plot.18,pvp$Survey)
+rsel <- which(!is.na(pvp$Plot.18))
+table(pvp$Plot[rsel],pvp$Survey[rsel])
+
 # create master wide file
 wd <- read.csv('tmp/wideOrder.csv')
 head(wd)
+all(sort(wd$colN)==sort(names(pvp)))
+
 nCol <- length(which(!is.na(wd$WideOrder)))
+
+# check that wd file is sorted by WideOrder
 colNames <- wd$colN[which(!is.na(wd$WideOrder))]
+#colNames.Ordered <- colNames[order(wd$WideOrder[which(!is.na(wd$WideOrder))])]
+
 pvw <- pvp[,colNames]
 head(pvw)
+tail(pvw)
 dim(pvw)
+
+table(pvw$Plot.18,pvw$Survey)
+rsel <- which(!is.na(pvw$Plot.18))
+table(pvw$Plot[rsel],pvw$Survey[rsel])
+dim(pvw)
+
 write.csv(pvw,'bigdata/masterdata/pvp26Wide.csv')
 
 # convert to tall data set
@@ -143,26 +160,29 @@ c17 <- grep('17',colNames)
 c18 <- grep('18',colNames)
 c19 <- grep('19',colNames)
 c20 <- grep('20',colNames)
-yrNames <- c(c13,c15,c17,c18,c19,c20)
+yrNames <- sort(c(c13,c15,c17,c18,c19,c20))
 (comNames <- which(!1:length(colNames) %in% yrNames))
-pvw$NAcol <- NA
+names(pvw)[comNames]
+names(pvw)[yrNames]
+
+pvw$NAcol <- NA #an NA col to add to the tall data set as needed, for variables missing in a given year
 
 nch <- nchar(colNames[yrNames])
-yrColNameShort <- substr(colNames[yrNames],1,nch-3)
+yrColNameShort <- substr(colNames[yrNames],1,nch-2)
 
 yrNfl <- floor(wd$WideOrder[yrNames])
 fstyrnm <- match(unique(yrNfl),yrNfl)
-yrColShortNames <- substr(colNames[yrNames[fstyrnm]],1,nch[fstyrnm]-3)
+yrColShortNames <- substr(colNames[yrNames[fstyrnm]],1,nch[fstyrnm]-2)
 
-year=2015
+year=2013
 for (year in c(2013,2015,2017,2018,2019,2020))
 {
   print(year)
   pvw$Year <- year
-  yr=paste('.',substr(year,3,4),sep='')
-  i=18
+  yr=substr(year,3,4)
   vecloc <- c()
-  i=3
+  
+  i=1
   for (i in 1:length(yrColShortNames))
   {
     vname <- paste(yrColShortNames[i],yr,sep='')
@@ -171,21 +191,53 @@ for (year in c(2013,2015,2017,2018,2019,2020))
     vecloc <- c(vecloc,vloc)
   }
   vecloc
-  tmp <- pvw[which(!is.na(pvw[paste('sYear',yr,sep='')])),c('Year',names(pvw)[c(comNames,vecloc)])]
+  
+  # XXXX this step selects rows - seems to be dropping newIndvs from 2017 XXXX
+  tmp <- pvw[which(!is.na(pvw[,paste('Plot.',yr,sep='')])),c('Year',names(pvw)[c(comNames,vecloc)])]
   names(tmp)
   names(tmp) <- c('Year',names(pvw)[comNames],yrColShortNames)
+  names(tmp)
   head(tmp)
-  if (year==2013) pwt <- tmp else pwt <- rbind(pwt,tmp)
+  if (year==2013) pvt <- tmp else pvt <- rbind(pvt,tmp)
 }
-pwt$OrigOrder <- 1:nrow(pwt)
-pwt$BABH <- pi*((pwt$DBH_cm/2)^2)
-pwt <- pwt[order(pwt$Num,pwt$Year),]
-dim(pwt)
+pvt$OrigOrder <- 1:nrow(pvt)
+dim(pvt)
+names(pvt)
 
-# check some individuals
-head(pwt[which(pwt$Survey=='Hect' & pwt$Dead==1),])
-head(pwt[which(pwt$Num==7004),])
+# update BABH which was only calculated for 2017 previously
+length(which(!is.na(pvt$BABH.)))
+pvt$BABH. <- pi*((pvt$DBH_cm./2)^2)
 
-write.csv(pwt,'bigdata/masterdata/pvp26Tall.csv')
+# reorder
+pvt <- pvt[order(pvt$Plot,pvt$Num,pvt$Year),]
+head(pvt)
+tail(pvt)
+dim(pvt)
+write.csv(pvt,'bigdata/masterdata/pvp26Tall.csv')
 
+## now extract number of nonNA values for each variable, by survey and year
+nonNA.N <- data.frame(var=rep(names(pvt),each=2),survey=rep(c('Hect','Plot'),length(names(pvt))),N2013=NA,N2015=NA,N2017=NA,N2018=NA,N2019=NA,N2020=NA)
+dim(nonNA.N)
 
+# create 12 fake rows at the bottom with entries of 1 for each combination of Survey and Year. This will ensure that all combinations are counted, and then 1 can be subtracted from each entry
+tmpr <- pvt[1:12,]
+tmpr[1:nrow(tmpr),1:ncol(tmpr)] <- 1
+(tmpr$Survey <- rep(c('Hect','Plot'),each=6))
+(tmpr$Year <- rep(c(2013,2015,2017,2018,2019,2020),2))
+
+tmp <- rbind(pvt,tmpr)
+
+i=2
+for (i in 1:length(names(pvt)))
+{
+  print(c(i,names(tmp)[i]))
+  rsel <- which(!is.na(tmp[,i]))
+  n <- table(tmp$Survey[rsel],tmp$Year[rsel])
+  n <- n-1
+  rn <- c(2*i-1,2*i)
+  nonNA.N[rn,3:8] <- n
+}
+head(nonNA.N)
+tail(nonNA.N)
+nonNA.N
+write.csv(nonNA.N,'bigdata/masterdata/dataSampleSizes.csv')
